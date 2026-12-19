@@ -252,6 +252,22 @@ public class TestTypeConverters {
     }
 
     @Test
+    public void numeric_kilo_overflow() {
+        KiloAs1024 converter = new KiloAs1024();
+        // 16384 PiB is 2^64 bytes, which wraps to zero in a long.
+        for (Class<?> type : new Class<?>[] { Long.class, Integer.class, Short.class, Byte.class }) {
+            checkBadConversion(converter, "16384PiB", type);
+        }
+        checkGoodConversion(converter, "16384PiB", BigInteger.class, BigInteger.ONE.shiftLeft(64));
+        checkGoodConversion(converter, "-8192PiB", Long.class, Long.MIN_VALUE);
+    }
+
+    @Test(expectedExceptions = ParseOptionConversionException.class)
+    public void command_kilo_overflow() {
+        SingleCommand.singleCommand(ArgsRadix.class).parse("--kilo", "9223372036854776k");
+    }
+
+    @Test
     public void numeric_kilo_1000_specifics() {
         KiloAs1000 converter = new KiloAs1000();
         checkGoodConversion(converter, "1k", Short.class, (short) 1000);

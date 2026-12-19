@@ -120,7 +120,7 @@ public abstract class ComplexNumericTypeConverter extends DefaultNumericConverte
         NumericCandidate candidate = parse(value);
         long base = getLong(candidate);
         long multiplier = getMultiplier(candidate);
-        long result = multiplier != 1l ? base * multiplier : base;
+        long result = Math.multiplyExact(base, multiplier);
 
         return new ConvertResult(result);
     }
@@ -130,7 +130,7 @@ public abstract class ComplexNumericTypeConverter extends DefaultNumericConverte
         NumericCandidate candidate = parse(value);
         long base = getLong(candidate);
         long multiplier = getMultiplier(candidate);
-        long result = multiplier != 1l ? base * multiplier : base;
+        long result = Math.multiplyExact(base, multiplier);
 
         if (result < Integer.MIN_VALUE || result > Integer.MAX_VALUE)
             throw new ParseOptionConversionException(String.format(
@@ -145,7 +145,7 @@ public abstract class ComplexNumericTypeConverter extends DefaultNumericConverte
         NumericCandidate candidate = parse(value);
         long base = getLong(candidate);
         long multiplier = getMultiplier(candidate);
-        long result = multiplier != 1l ? base * multiplier : base;
+        long result = Math.multiplyExact(base, multiplier);
 
         if (result < Short.MIN_VALUE || result > Short.MAX_VALUE)
             throw new ParseOptionConversionException(String.format(
@@ -160,7 +160,7 @@ public abstract class ComplexNumericTypeConverter extends DefaultNumericConverte
         NumericCandidate candidate = parse(value);
         long base = getLong(candidate);
         long multiplier = getMultiplier(candidate);
-        long result = multiplier != 1l ? base * multiplier : base;
+        long result = Math.multiplyExact(base, multiplier);
 
         if (result < Byte.MIN_VALUE || result > Byte.MAX_VALUE)
             throw new ParseOptionConversionException(String.format(
