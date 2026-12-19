@@ -16,11 +16,13 @@
 package com.github.rvesse.airline.restrictions.factories;
 
 import java.lang.annotation.Annotation;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
+import org.apache.commons.lang3.ClassUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import com.github.rvesse.airline.annotations.restrictions.ranges.ByteRange;
@@ -33,6 +35,7 @@ import com.github.rvesse.airline.annotations.restrictions.ranges.LongRange;
 import com.github.rvesse.airline.annotations.restrictions.ranges.Negative;
 import com.github.rvesse.airline.annotations.restrictions.ranges.Positive;
 import com.github.rvesse.airline.annotations.restrictions.ranges.ShortRange;
+import com.github.rvesse.airline.parser.errors.ParseInvalidRestrictionException;
 import com.github.rvesse.airline.restrictions.AbstractCommonRestriction;
 import com.github.rvesse.airline.restrictions.ArgumentsRestriction;
 import com.github.rvesse.airline.restrictions.OptionRestriction;
@@ -54,12 +57,34 @@ import com.github.rvesse.airline.utils.comparators.ShortComparator;
  */
 public class RangeRestrictionFactory implements OptionRestrictionFactory, ArgumentsRestrictionFactory {
 
-    private static final Comparator<Object> LONG_COMPARATOR = new LongComparator();
-    private static final Comparator<Object> INTEGER_COMPARATOR = new IntegerComparator();
-    private static final Comparator<Object> SHORT_COMPARATOR = new ShortComparator();
-    private static final Comparator<Object> BYTE_COMPARATOR = new ByteComparator();
-    private static final Comparator<Object> DOUBLE_COMPARATOR = new DoubleComparator();
-    private static final Comparator<Object> FLOAT_COMPARATOR = new FloatComparator();
+    private static final Comparator<Object> LONG_COMPARATOR = numericComparator(Long.class, new LongComparator());
+    private static final Comparator<Object> INTEGER_COMPARATOR = numericComparator(Integer.class, new IntegerComparator());
+    private static final Comparator<Object> SHORT_COMPARATOR = numericComparator(Short.class, new ShortComparator());
+    private static final Comparator<Object> BYTE_COMPARATOR = numericComparator(Byte.class, new ByteComparator());
+    private static final Comparator<Object> DOUBLE_COMPARATOR = numericComparator(Double.class, new DoubleComparator());
+    private static final Comparator<Object> FLOAT_COMPARATOR = numericComparator(Float.class, new FloatComparator());
+
+    private static Comparator<Object> numericComparator(Class<? extends Number> type, Comparator<Object> comparator) {
+        return (left, right) -> {
+            if (!(left instanceof Number) || !(right instanceof Number) || left.getClass() == right.getClass())
+                return comparator.compare(left, right);
+
+            // RangeRestriction compares min to value, then value to max.
+            boolean valueFirst = !type.isInstance(left);
+            Number value = (Number) (valueFirst ? left : right);
+            Number bound = (Number) (valueFirst ? right : left);
+            if (!ClassUtils.isAssignable(value.getClass(), ClassUtils.wrapperToPrimitive(type)))
+                throw new ParseInvalidRestrictionException("Cannot apply @%sRange to a value of type %s",
+                        type.getSimpleName(), value.getClass().getSimpleName());
+
+            int comparison = Double.compare(value.doubleValue(), bound.doubleValue());
+            // A long may round to the bound when widened to double.
+            if (comparison == 0 && value instanceof Long) {
+                comparison = BigDecimal.valueOf(value.longValue()).compareTo(new BigDecimal(bound.doubleValue()));
+            }
+            return valueFirst ? comparison : -comparison;
+        };
+    }
 
     @Override
     public final OptionRestriction createOptionRestriction(Annotation annotation) {
