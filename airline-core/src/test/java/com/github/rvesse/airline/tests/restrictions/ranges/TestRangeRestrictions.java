@@ -23,6 +23,12 @@ import org.testng.Assert;
 import org.testng.annotations.Test;
 
 import com.github.rvesse.airline.SingleCommand;
+import com.github.rvesse.airline.annotations.Arguments;
+import com.github.rvesse.airline.annotations.Command;
+import com.github.rvesse.airline.annotations.Option;
+import com.github.rvesse.airline.annotations.restrictions.ranges.DoubleRange;
+import com.github.rvesse.airline.annotations.restrictions.ranges.IntegerRange;
+import com.github.rvesse.airline.annotations.restrictions.ranges.LongRange;
 import com.github.rvesse.airline.tests.TestingUtil;
 import com.github.rvesse.airline.help.Help;
 import com.github.rvesse.airline.model.CommandMetadata;
@@ -61,6 +67,50 @@ public class TestRangeRestrictions {
         for (String exclude : excluded) {
             Assert.assertFalse(usage.contains(exclude));
         }
+    }
+
+    @Command(name = "mixed-ranges")
+    public static class MixedRanges {
+        @Option(name = "--min")
+        @IntegerRange(min = 1)
+        public long min;
+
+        @Option(name = "--max")
+        @IntegerRange(max = 5)
+        public long max;
+
+        @Option(name = "--limit")
+        @DoubleRange(max = 9007199254740992d)
+        public long limit;
+
+        @Arguments
+        @LongRange(min = 1, max = 5)
+        public int count;
+    }
+
+    @Test(expectedExceptions = ParseInvalidRestrictionException.class, expectedExceptionsMessageRegExp = ".*IntegerRange.*Long.*")
+    public void integer_range_on_long_reports_invalid_restriction() {
+        TestingUtil.singleCommandParser(MixedRanges.class).parse("--min", "2");
+    }
+
+    @Test(expectedExceptions = ParseInvalidRestrictionException.class, expectedExceptionsMessageRegExp = ".*IntegerRange.*Long.*")
+    public void integer_maximum_on_long_cannot_silently_accept_larger_values() {
+        TestingUtil.singleCommandParser(MixedRanges.class).parse("--max", "4294967297");
+    }
+
+    @Test(expectedExceptions = ParseOptionOutOfRangeException.class)
+    public void double_range_does_not_round_a_long_down_to_the_maximum() {
+        TestingUtil.singleCommandParser(MixedRanges.class).parse("--limit", "9007199254740993");
+    }
+
+    @Test
+    public void long_range_accepts_integer_argument() {
+        Assert.assertEquals(TestingUtil.singleCommandParser(MixedRanges.class).parse("2").count, 2);
+    }
+
+    @Test(expectedExceptions = ParseOptionOutOfRangeException.class)
+    public void long_range_rejects_out_of_range_integer_argument() {
+        TestingUtil.singleCommandParser(MixedRanges.class).parse("6");
     }
 
     @Test
